@@ -2,22 +2,34 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Space Shooter JS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Space Shooter - PC & Mobile</title>
   <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     body {
       margin: 0;
+      padding: 0;
       display: flex;
       justify-content: center;
       align-items: center;
-      height: 100vh;
+      height: 100dvh;
       background-color: #090a0f;
       color: white;
       font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      touch-action: none;
     }
     canvas {
       border: 2px solid #00f5d4;
       background-color: #0b0d17;
       box-shadow: 0 0 20px rgba(0, 245, 212, 0.2);
+      max-width: 98vw;
+      max-height: 98dvh;
+      aspect-ratio: 500 / 650;
     }
   </style>
 </head>
@@ -34,12 +46,17 @@
     let vidas = 3;
     let gameOver = false;
     let frame = 0;
+    let tocandoNaTela = false;
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    // Controle de teclas pressionadas (movimento suave)
+    // --- CONTROLES DE PC (TECLADO) ---
     const teclas = {};
     document.addEventListener("keydown", (e) => {
       teclas[e.code] = true;
-      if (e.code === "Space" && !gameOver) atirar();
+      if (e.code === "Space" && !gameOver) {
+        e.preventDefault();
+        atirar();
+      }
       if (e.code === "Enter" && gameOver) reiniciar();
     });
     document.addEventListener("keyup", (e) => teclas[e.code] = false);
@@ -47,7 +64,7 @@
     // Jogador (Nave)
     const nave = {
       x: canvas.width / 2 - 20,
-      y: canvas.height - 60,
+      y: canvas.height - 70,
       largura: 40,
       altura: 40,
       velocidade: 4
@@ -59,8 +76,54 @@
     let estrelas = Array.from({ length: 40 }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
-      velocidade: Math.random() * 2 + 0.5
+      velocidade: Math.random() * 2 + 0.3
     }));
+
+    // --- CONTROLES DE MOBILE (TOUCH CORRIGIDO) ---
+    function moverNavePorToque(clientX) {
+      if (typeof clientX !== "number") return;
+      const rect = canvas.getBoundingClientRect();
+      const escalaX = canvas.width / rect.width;
+      const toqueX = (clientX - rect.left) * escalaX;
+
+      nave.x = toqueX - nave.largura / 2;
+
+      if (nave.x < 0) nave.x = 0;
+      if (nave.x + nave.largura > canvas.width) nave.x = canvas.width - nave.largura;
+    }
+
+    canvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (gameOver) {
+        reiniciar();
+        return;
+      }
+      if (e.touches && e.touches.length > 0) {
+        tocandoNaTela = true;
+        moverNavePorToque(e.touches[0].clientX);
+        atirar(); // Já dá o primeiro tiro imediato ao encostar
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (!gameOver && tocandoNaTela && e.touches && e.touches.length > 0) {
+        moverNavePorToque(e.touches[0].clientX);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchend", () => {
+      tocandoNaTela = false;
+    });
+
+    canvas.addEventListener("touchcancel", () => {
+      tocandoNaTela = false;
+    });
+
+    // Clique no PC também reinicia
+    canvas.addEventListener("click", () => {
+      if (gameOver) reiniciar();
+    });
 
     function atirar() {
       tiros.push({
@@ -79,7 +142,7 @@
         y: -40,
         largura: largura,
         altura: 36,
-        velocidade: 2.5 + Math.min(pontos * 0.05, 4) // Fica mais rápido com os pontos
+        velocidade: 2.5 + Math.min(pontos * 0.05, 4)
       });
     }
 
@@ -96,6 +159,7 @@
       pontos = 0;
       vidas = 3;
       gameOver = false;
+      tocandoNaTela = false;
       tiros = [];
       inimigos = [];
       nave.x = canvas.width / 2 - 20;
@@ -114,7 +178,7 @@
         }
       });
 
-      // Movimento da nave
+      // Movimento no PC (Teclado)
       if ((teclas["ArrowLeft"] || teclas["KeyA"]) && nave.x > 0) {
         nave.x -= nave.velocidade;
       }
@@ -122,26 +186,23 @@
         nave.x += nave.velocidade;
       }
 
-      // Atualiza tiros e remove os que saíram da tela
+      // Tiro automático no Mobile enquanto segura o dedo
+      if (tocandoNaTela && frame % 15 === 0) {
+        atirar();
+      }
+
+      // Atualiza tiros
       tiros.forEach(t => t.y -= t.velocidade);
       tiros = tiros.filter(t => t.y + t.altura > 0);
 
-      // Gera inimigos a cada 55 frames
-      if (frame % 55 === 0) criarInimigo();
+      // Gera inimigos a cada 60 frames
+      if (frame % 60 === 0) criarInimigo();
 
       // Atualiza inimigos
       inimigos.forEach(inimigo => {
         inimigo.y += inimigo.velocidade;
 
-        // Colisão inimigo x nave
-        if (colidiu(nave, inimigo)) {
-          inimigo.destruido = true;
-          vidas--;
-          if (vidas <= 0) gameOver = true;
-        }
-
-        // Passou da tela
-        if (inimigo.y > canvas.height) {
+        if (colidiu(nave, inimigo) || inimigo.y > canvas.height) {
           inimigo.destruido = true;
           vidas--;
           if (vidas <= 0) gameOver = true;
@@ -159,7 +220,6 @@
         });
       });
 
-      // Limpa tiros usados e inimigos destruídos
       tiros = tiros.filter(t => !t.usado);
       inimigos = inimigos.filter(i => !i.destruido);
     }
@@ -171,7 +231,7 @@
       ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
       estrelas.forEach(e => ctx.fillRect(e.x, e.y, 2, 2));
 
-      // Nave (Triângulo estilizado)
+      // Nave
       ctx.fillStyle = "#00f5d4";
       ctx.beginPath();
       ctx.moveTo(nave.x + nave.largura / 2, nave.y);
@@ -186,27 +246,42 @@
 
       // Inimigos
       ctx.fillStyle = "#f15bb5";
-      inimigos.forEach(i => {
-        ctx.fillRect(i.x, i.y, i.largura, i.altura);
-      });
+      inimigos.forEach(i => ctx.fillRect(i.x, i.y, i.largura, i.altura));
 
-      // HUD (Placar e Vidas)
+      // HUD
       ctx.fillStyle = "white";
       ctx.font = "18px Courier New";
       ctx.fillText("PONTOS: " + pontos, 15, 30);
       ctx.fillText("VIDAS: " + "❤".repeat(Math.max(0, vidas)), canvas.width - 135, 30);
 
+      // Instrução automática conforme o dispositivo
+      if (frame < 180 && !gameOver) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+        ctx.font = "15px Courier New";
+        ctx.textAlign = "center";
+        const textoAjuda = isMobile
+          ? "Arraste o dedo para mover e atirar"
+          : "Use ← → ou A/D para mover e ESPAÇO para atirar";
+        ctx.fillText(textoAjuda, canvas.width / 2, canvas.height / 2);
+        ctx.textAlign = "start";
+      }
+
       // Tela de Game Over
       if (gameOver) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.textAlign = "center";
         ctx.fillStyle = "#f15bb5";
         ctx.font = "36px Courier New";
-        ctx.fillText("GAME OVER", 155, 300);
+        ctx.fillText("GAME OVER", canvas.width / 2, 290);
         ctx.fillStyle = "white";
         ctx.font = "18px Courier New";
-        ctx.fillText("Pontuação final: " + pontos, 145, 340);
-        ctx.fillText("Aperte ENTER para reiniciar", 110, 380);
+        ctx.fillText("Pontuação final: " + pontos, canvas.width / 2, 330);
+        const textoReiniciar = isMobile
+          ? "Toque na tela para reiniciar"
+          : "Aperte ENTER ou clique para reiniciar";
+        ctx.fillText(textoReiniciar, canvas.width / 2, 375);
+        ctx.textAlign = "start";
       }
     }
 
@@ -224,3 +299,4 @@
   </script>
 </body>
 </html>
+
