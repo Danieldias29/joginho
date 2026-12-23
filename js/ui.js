@@ -38,6 +38,11 @@ export function drawUI(ctx, canvas, state, player) {
     ctx.font = '14px sans-serif';
     ctx.fillText(`Recorde: ${state.highScore}`, 20, 54);
 
+    ctx.fillStyle = '#00d2ff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Fase ${state.currentLevel}: ${state.levelData.name}`, 20, 74);
+
     // Vidas em corações (Canto superior direito)
     ctx.fillStyle = '#ff3366';
     ctx.font = '22px sans-serif';
@@ -82,5 +87,24 @@ export function drawUI(ctx, canvas, state, player) {
         ctx.fillStyle = '#00d2ff';
         ctx.font = 'bold 20px sans-serif';
         ctx.fillText('Toque na tela para jogar novamente', canvas.width / 2, canvas.height / 2 + 95);
+    }
+        if (!state.bossActive) {
+        ctx.fillStyle = '#aaaaaa';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(`Inimigos: ${state.levelKills}/${state.levelData.killsToBoss}`, 20, 92);
+        }
+
+        if (state.levelBannerTimer > 0) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(0, canvas.height / 2 - 45, canvas.width, 90);
+
+        ctx.fillStyle = '#00d2ff';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`FASE ${state.currentLevel}`, canvas.width / 2, canvas.height / 2 - 5);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '18px sans-serif';
+        ctx.fillText(state.levelData.name, canvas.width / 2, canvas.height / 2 + 25);
     }
 }

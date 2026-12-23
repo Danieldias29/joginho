@@ -1,6 +1,6 @@
 export class Boss {
-    constructor(canvasWidth, level = 1) {
-        this.level = level;
+    constructor(canvasWidth, levelConfig) {
+        this.level = levelConfig.number;
         this.width = 130;
         this.height = 80;
         this.x = canvasWidth / 2;
@@ -8,10 +8,10 @@ export class Boss {
         this.targetY = 120; // Posição onde ele estaciona no topo
         
         // Vida aumenta a cada chefão derrotado
-        this.maxHp = 40 + (level * 25);
+        this.maxHp = levelConfig.bossHp;
         this.hp = this.maxHp;
         
-        this.vx = 2.2 + (level * 0.3);
+        this.vx = 2.2 + (this.level  * 0.3);
         this.hitFlash = 0; // Pisca em branco quando leva tiro
         this.bullets = [];
     }

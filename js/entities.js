@@ -25,13 +25,13 @@ export function updateAndDrawStars(ctx, stars, width, height) {
     ctx.globalAlpha = 1;
 }
 
-export function spawnEnemy(enemies, canvasWidth, score) {
+export function spawnEnemy(enemies, canvasWidth, speedMultiplier = 1) {
     const size = Math.random() * 20 + 25;
     enemies.push({
         x: Math.random() * (canvasWidth - size) + size / 2,
         y: -size,
         size: size,
-        speed: Math.random() * 2 + 3 + (score * 0.008)
+        speed: (Math.random() * 2 + 2.8) * speedMultiplier
     });
 }
 

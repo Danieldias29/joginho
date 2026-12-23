@@ -12,6 +12,7 @@ import {
     drawEntities
 } from './entities.js';
 import { setupSettings } from './settings.js';
+import { getLevelConfig } from './levels.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -23,7 +24,6 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Carrega o recorde salvo no aparelho (ou 0 se for a primeira vez)
 const STORAGE_KEY = 'defensor_estelar_highscore';
 const savedHighScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
 
@@ -36,8 +36,11 @@ const state = {
     isNewRecord: false,
     gameOver: false,
     frameCount: 0,
-    nextBossScore: 500,
-    bossLevel: 1
+    currentLevel: 1,
+    levelData: getLevelConfig(1),
+    levelKills: 0,
+    bossActive: false,
+    levelBannerTimer: 150
 };
 
 const player = new Player(canvas.width, canvas.height);
@@ -65,8 +68,11 @@ function resetGame() {
     state.score = 0;
     state.isNewRecord = false;
     state.gameOver = false;
-    state.nextBossScore = 500;
-    state.bossLevel = 1;
+    state.currentLevel = 1;
+    state.levelData = getLevelConfig(1);
+    state.levelKills = 0;
+    state.bossActive = false;
+    state.levelBannerTimer = 150;
     bullets = [];
     enemies = [];
     powerUps = [];
@@ -84,11 +90,12 @@ setupSettings(state, player, () => {
 function update() {
     state.frameCount++;
 
-    // Enquanto não iniciar ou no Game Over, pausa a lógica de combate
     if (!state.started || state.gameOver || state.paused) return;
 
     player.update(canvas.width, canvas.height);
     particles.update();
+
+    if (state.levelBannerTimer > 0) state.levelBannerTimer--;
 
     // Disparo automático
     if (state.frameCount % 12 === 0) {
@@ -133,9 +140,10 @@ function update() {
         if (p.y > canvas.height + p.radius) powerUps.splice(i, 1);
     }
 
-    // Verifica invocação do Chefão
-    if (!boss && state.score >= state.nextBossScore) {
-        boss = new Boss(canvas.width, state.bossLevel);
+    // Invoca o Chefão ao atingir a meta de abates da fase
+    if (!boss && state.levelKills >= state.levelData.killsToBoss) {
+        boss = new Boss(canvas.width, state.levelData);
+        state.bossActive = true;
         enemies = [];
     }
 
@@ -162,9 +170,13 @@ function update() {
                     powerUps.push({ x: boss.x - 25, y: boss.y, radius: 14, speed: 2.2, type: 'weapon' });
                     powerUps.push({ x: boss.x + 25, y: boss.y, radius: 14, speed: 2.2, type: 'shield' });
 
+                    // Avança para a próxima fase
                     state.score += 200;
-                    state.bossLevel++;
-                    state.nextBossScore = state.score + 500;
+                    state.currentLevel++;
+                    state.levelData = getLevelConfig(state.currentLevel);
+                    state.levelKills = 0;
+                    state.bossActive = false;
+                    state.levelBannerTimer = 150;
                     boss = null;
                     break;
                 }
@@ -192,9 +204,8 @@ function update() {
         }
     } else {
         // --- INIMIGOS COMUNS ---
-        const spawnRate = Math.max(20, 50 - Math.floor(state.score / 60));
-        if (state.frameCount % spawnRate === 0) {
-            spawnEnemy(enemies, canvas.width, state.score);
+        if (state.frameCount % state.levelData.spawnRate === 0) {
+            spawnEnemy(enemies, canvas.width, state.levelData.enemySpeedMultiplier);
         }
 
         for (let i = enemies.length - 1; i >= 0; i--) {
@@ -221,6 +232,7 @@ function update() {
                     enemies.splice(i, 1);
                     bullets.splice(j, 1);
                     state.score += 10;
+                    state.levelKills++; // Conta o abate para chamar o Chefão
                     break;
                 }
             }
@@ -233,12 +245,11 @@ function update() {
 }
 
 function draw() {
-    ctx.fillStyle = '#090a0f';
+    ctx.fillStyle = state.levelData.bgColor;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // As estrelas continuam passando mesmo na tela inicial
     updateAndDrawStars(ctx, stars, canvas.width, canvas.height);
-    
+
     if (state.started) {
         drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
         if (boss) boss.draw(ctx, canvas.width);
