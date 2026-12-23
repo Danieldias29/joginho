@@ -8,6 +8,7 @@ import {
     createStars,
     updateAndDrawStars,
     spawnEnemy,
+    updateEnemies,
     trySpawnPowerUp,
     drawEntities
 } from './entities.js';
@@ -203,14 +204,17 @@ function update() {
             }
         }
     } else {
-        // --- INIMIGOS COMUNS ---
+     // --- INIMIGOS COMUNS ---
         if (state.frameCount % state.levelData.spawnRate === 0) {
-            spawnEnemy(enemies, canvas.width, state.levelData.enemySpeedMultiplier);
+            // 1. Passa o objeto state.levelData completo
+            spawnEnemy(enemies, canvas.width, state.levelData);
         }
+
+        // 2. Atualiza movimento vertical e zigue-zague
+        updateEnemies(enemies, canvas.width);
 
         for (let i = enemies.length - 1; i >= 0; i--) {
             const enemy = enemies[i];
-            enemy.y += enemy.speed;
 
             const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
             if (distPlayer < (player.width / 2 + enemy.size / 2) * 0.8) {
@@ -225,17 +229,30 @@ function update() {
                 const bullet = bullets[j];
                 const distBullet = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
                 if (distBullet < enemy.size / 2 + bullet.radius) {
-                    sound.playExplosion();
-                    particles.explode(enemy.x, enemy.y, '#ff4b5c', 14);
-                    particles.explode(enemy.x, enemy.y, '#ffea00', 6);
-                    trySpawnPowerUp(powerUps, enemy.x, enemy.y);
-                    enemies.splice(i, 1);
                     bullets.splice(j, 1);
-                    state.score += 10;
-                    state.levelKills++; // Conta o abate para chamar o Chefão
+                    enemy.hp--;
+                    enemy.hitFlash = 4;
+
+                    // 3. Só destrói quando a vida (hp) zerar
+                    if (enemy.hp <= 0) {
+                        sound.playExplosion();
+                        const blastColor = enemy.type === 'tank' ? '#8338ec' : (enemy.type === 'zigzag' ? '#ffbe0b' : '#ff4b5c');
+                        particles.explode(enemy.x, enemy.y, blastColor, 16);
+                        particles.explode(enemy.x, enemy.y, '#ffea00', 6);
+                        trySpawnPowerUp(powerUps, enemy.x, enemy.y);
+                        enemies.splice(i, 1);
+                        state.score += enemy.points;
+                        state.levelKills++;
+                    } else {
+                        // Faísca branca na blindagem do Tanque
+                        particles.explode(bullet.x, bullet.y, '#ffffff', 5);
+                    }
                     break;
                 }
             }
+
+            if (enemy && enemy.y > canvas.height + enemy.size) {
+                enemies.splice(i, 1);            }
 
             if (enemy && enemy.y > canvas.height + enemy.size) {
                 enemies.splice(i, 1);
