@@ -1,302 +1,70 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Space Shooter - PC & Mobile</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    body {
-      margin: 0;
-      padding: 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100dvh;
-      background-color: #090a0f;
-      color: white;
-      font-family: 'Courier New', Courier, monospace;
-      overflow: hidden;
-      touch-action: none;
-    }
-    canvas {
-      border: 2px solid #00f5d4;
-      background-color: #0b0d17;
-      box-shadow: 0 0 20px rgba(0, 245, 212, 0.2);
-      max-width: 98vw;
-      max-height: 98dvh;
-      aspect-ratio: 500 / 650;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Defensor Estelar</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <canvas id="gameCanvas"></canvas>
 
-  <canvas id="jogo" width="500" height="650"></canvas>
+    <!-- Botão flutuante de Configurações -->
+    <button id="settingsBtn" aria-label="Configurações">⚙️</button>
 
-  <script>
-    const canvas = document.getElementById("jogo");
-    const ctx = canvas.getContext("2d");
+    <!-- Modal de Configurações -->
 
-    // Estado do jogo
-    let pontos = 0;
-    let vidas = 3;
-    let gameOver = false;
-    let frame = 0;
-    let tocandoNaTela = false;
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        <!-- Modal de Configurações -->
+    <div id="settingsModal" class="hidden">
+    <div class="modal-box">
+        <h2>Configurações</h2>
 
-    // --- CONTROLES DE PC (TECLADO) ---
-    const teclas = {};
-    document.addEventListener("keydown", (e) => {
-      teclas[e.code] = true;
-      if (e.code === "Space" && !gameOver) {
-        e.preventDefault();
-        atirar();
-      }
-      if (e.code === "Enter" && gameOver) reiniciar();
-    });
-    document.addEventListener("keyup", (e) => teclas[e.code] = false);
+        <div class="setting-row">
+            <span>Efeitos Sonoros</span>
+            <button id="toggleSoundBtn" class="toggle-btn active">Ligado</button>
+        </div>
 
-    // Jogador (Nave)
-    const nave = {
-      x: canvas.width / 2 - 20,
-      y: canvas.height - 70,
-      largura: 40,
-      altura: 40,
-      velocidade: 4
-    };
+        <!-- NOVO: Seletor de Modelo -->
+        <div class="setting-row column">
+            <span class="label-title">Modelo da Nave</span>
+            <div class="ship-models" id="shipModelOptions">
+                <button class="model-btn active" data-model="interceptor">Caça</button>
+                <button class="model-btn" data-model="viper">Víbora</button>
+                <button class="model-btn" data-model="heavy">Cruzador</button>
+            </div>
+        </div>
 
-    // Listas dinâmicas
-    let tiros = [];
-    let inimigos = [];
-    let estrelas = Array.from({ length: 40 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      velocidade: Math.random() * 2 + 0.3
-    }));
+        <!-- NOVO: Seletor de Cor -->
+        <div class="setting-row column">
+            <span class="label-title">Cor da Nave</span>
+            <div class="ship-colors" id="shipColorOptions">
+                <button class="color-btn active" data-color="#00d2ff" style="background: #00d2ff;" aria-label="Ciano"></button>
+                <button class="color-btn" data-color="#2ec4b6" style="background: #2ec4b6;" aria-label="Verde Água"></button>
+                <button class="color-btn" data-color="#ff9f1c" style="background: #ff9f1c;" aria-label="Laranja"></button>
+                <button class="color-btn" data-color="#ff3366" style="background: #ff3366;" aria-label="Rosa"></button>
+                <button class="color-btn" data-color="#9b5de5" style="background: #9b5de5;" aria-label="Roxo"></button>
+                <button class="color-btn" data-color="#ffffff" style="background: #ffffff;" aria-label="Branco"></button>
+            </div>
+        </div>
 
-    // --- CONTROLES DE MOBILE (TOUCH CORRIGIDO) ---
-    function moverNavePorToque(clientX) {
-      if (typeof clientX !== "number") return;
-      const rect = canvas.getBoundingClientRect();
-      const escalaX = canvas.width / rect.width;
-      const toqueX = (clientX - rect.left) * escalaX;
+        <div class="setting-row column">
+            <div class="label-row">
+                <span>Distância da Nave ao Dedo</span>
+                <span id="offsetValue">60px</span>
+            </div>
+            <input type="range" id="fingerOffsetInput" min="20" max="120" value="60">
+        </div>
 
-      nave.x = toqueX - nave.largura / 2;
+        <div class="setting-row">
+            <span>Recorde Salvo</span>
+            <button id="resetScoreBtn" class="danger-btn">Zerar</button>
+        </div>
 
-      if (nave.x < 0) nave.x = 0;
-      if (nave.x + nave.largura > canvas.width) nave.x = canvas.width - nave.largura;
-    }
+        <button id="closeSettingsBtn" class="primary-btn">Continuar Jogo</button>
+    </div>
+</div>
 
-    canvas.addEventListener("touchstart", (e) => {
-      e.preventDefault();
-      if (gameOver) {
-        reiniciar();
-        return;
-      }
-      if (e.touches && e.touches.length > 0) {
-        tocandoNaTela = true;
-        moverNavePorToque(e.touches[0].clientX);
-        atirar(); // Já dá o primeiro tiro imediato ao encostar
-      }
-    }, { passive: false });
 
-    canvas.addEventListener("touchmove", (e) => {
-      e.preventDefault();
-      if (!gameOver && tocandoNaTela && e.touches && e.touches.length > 0) {
-        moverNavePorToque(e.touches[0].clientX);
-      }
-    }, { passive: false });
-
-    canvas.addEventListener("touchend", () => {
-      tocandoNaTela = false;
-    });
-
-    canvas.addEventListener("touchcancel", () => {
-      tocandoNaTela = false;
-    });
-
-    // Clique no PC também reinicia
-    canvas.addEventListener("click", () => {
-      if (gameOver) reiniciar();
-    });
-
-    function atirar() {
-      tiros.push({
-        x: nave.x + nave.largura / 2 - 3,
-        y: nave.y,
-        largura: 6,
-        altura: 15,
-        velocidade: 9
-      });
-    }
-
-    function criarInimigo() {
-      const largura = 36;
-      inimigos.push({
-        x: Math.random() * (canvas.width - largura),
-        y: -40,
-        largura: largura,
-        altura: 36,
-        velocidade: 2.5 + Math.min(pontos * 0.05, 4)
-      });
-    }
-
-    function colidiu(a, b) {
-      return (
-        a.x < b.x + b.largura &&
-        a.x + a.largura > b.x &&
-        a.y < b.y + b.altura &&
-        a.y + a.altura > b.y
-      );
-    }
-
-    function reiniciar() {
-      pontos = 0;
-      vidas = 3;
-      gameOver = false;
-      tocandoNaTela = false;
-      tiros = [];
-      inimigos = [];
-      nave.x = canvas.width / 2 - 20;
-      loop();
-    }
-
-    function atualizar() {
-      frame++;
-
-      // Fundo estrelado
-      estrelas.forEach(e => {
-        e.y += e.velocidade;
-        if (e.y > canvas.height) {
-          e.y = 0;
-          e.x = Math.random() * canvas.width;
-        }
-      });
-
-      // Movimento no PC (Teclado)
-      if ((teclas["ArrowLeft"] || teclas["KeyA"]) && nave.x > 0) {
-        nave.x -= nave.velocidade;
-      }
-      if ((teclas["ArrowRight"] || teclas["KeyD"]) && nave.x + nave.largura < canvas.width) {
-        nave.x += nave.velocidade;
-      }
-
-      // Tiro automático no Mobile enquanto segura o dedo
-      if (tocandoNaTela && frame % 15 === 0) {
-        atirar();
-      }
-
-      // Atualiza tiros
-      tiros.forEach(t => t.y -= t.velocidade);
-      tiros = tiros.filter(t => t.y + t.altura > 0);
-
-      // Gera inimigos a cada 60 frames
-      if (frame % 60 === 0) criarInimigo();
-
-      // Atualiza inimigos
-      inimigos.forEach(inimigo => {
-        inimigo.y += inimigo.velocidade;
-
-        if (colidiu(nave, inimigo) || inimigo.y > canvas.height) {
-          inimigo.destruido = true;
-          vidas--;
-          if (vidas <= 0) gameOver = true;
-        }
-      });
-
-      // Colisão tiro x inimigo
-      tiros.forEach(tiro => {
-        inimigos.forEach(inimigo => {
-          if (!tiro.usado && !inimigo.destruido && colidiu(tiro, inimigo)) {
-            tiro.usado = true;
-            inimigo.destruido = true;
-            pontos += 10;
-          }
-        });
-      });
-
-      tiros = tiros.filter(t => !t.usado);
-      inimigos = inimigos.filter(i => !i.destruido);
-    }
-
-    function desenhar() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Estrelas
-      ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
-      estrelas.forEach(e => ctx.fillRect(e.x, e.y, 2, 2));
-
-      // Nave
-      ctx.fillStyle = "#00f5d4";
-      ctx.beginPath();
-      ctx.moveTo(nave.x + nave.largura / 2, nave.y);
-      ctx.lineTo(nave.x + nave.largura, nave.y + nave.altura);
-      ctx.lineTo(nave.x, nave.y + nave.altura);
-      ctx.closePath();
-      ctx.fill();
-
-      // Tiros
-      ctx.fillStyle = "#fee440";
-      tiros.forEach(t => ctx.fillRect(t.x, t.y, t.largura, t.altura));
-
-      // Inimigos
-      ctx.fillStyle = "#f15bb5";
-      inimigos.forEach(i => ctx.fillRect(i.x, i.y, i.largura, i.altura));
-
-      // HUD
-      ctx.fillStyle = "white";
-      ctx.font = "18px Courier New";
-      ctx.fillText("PONTOS: " + pontos, 15, 30);
-      ctx.fillText("VIDAS: " + "❤".repeat(Math.max(0, vidas)), canvas.width - 135, 30);
-
-      // Instrução automática conforme o dispositivo
-      if (frame < 180 && !gameOver) {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-        ctx.font = "15px Courier New";
-        ctx.textAlign = "center";
-        const textoAjuda = isMobile
-          ? "Arraste o dedo para mover e atirar"
-          : "Use ← → ou A/D para mover e ESPAÇO para atirar";
-        ctx.fillText(textoAjuda, canvas.width / 2, canvas.height / 2);
-        ctx.textAlign = "start";
-      }
-
-      // Tela de Game Over
-      if (gameOver) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#f15bb5";
-        ctx.font = "36px Courier New";
-        ctx.fillText("GAME OVER", canvas.width / 2, 290);
-        ctx.fillStyle = "white";
-        ctx.font = "18px Courier New";
-        ctx.fillText("Pontuação final: " + pontos, canvas.width / 2, 330);
-        const textoReiniciar = isMobile
-          ? "Toque na tela para reiniciar"
-          : "Aperte ENTER ou clique para reiniciar";
-        ctx.fillText(textoReiniciar, canvas.width / 2, 375);
-        ctx.textAlign = "start";
-      }
-    }
-
-    function loop() {
-      if (!gameOver) {
-        atualizar();
-        desenhar();
-        requestAnimationFrame(loop);
-      } else {
-        desenhar();
-      }
-    }
-
-    loop();
-  </script>
+    <script type="module" src="./js/main.js"></script>
 </body>
 </html>
-

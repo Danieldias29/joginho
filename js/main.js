@@ -1,0 +1,258 @@
+import { Player } from './player.js';
+import { setupInputs } from './input.js';
+import { drawUI } from './ui.js';
+import { sound } from './audio.js';
+import { ParticleSystem } from './particles.js';
+import { Boss } from './boss.js';
+import {
+    createStars,
+    updateAndDrawStars,
+    spawnEnemy,
+    trySpawnPowerUp,
+    drawEntities
+} from './entities.js';
+import { setupSettings } from './settings.js';
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Carrega o recorde salvo no aparelho (ou 0 se for a primeira vez)
+const STORAGE_KEY = 'defensor_estelar_highscore';
+const savedHighScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+
+const state = {
+    started: false,
+    paused: false,
+    fingerOffset: 60,
+    score: 0,
+    highScore: savedHighScore,
+    isNewRecord: false,
+    gameOver: false,
+    frameCount: 0,
+    nextBossScore: 500,
+    bossLevel: 1
+};
+
+const player = new Player(canvas.width, canvas.height);
+const particles = new ParticleSystem();
+let bullets = [];
+let enemies = [];
+let powerUps = [];
+let boss = null;
+const stars = createStars(60, canvas.width, canvas.height);
+
+function startGame() {
+    state.started = true;
+}
+
+function handleGameOver() {
+    state.gameOver = true;
+    if (state.score > state.highScore) {
+        state.highScore = state.score;
+        state.isNewRecord = true;
+        localStorage.setItem(STORAGE_KEY, state.highScore.toString());
+    }
+}
+
+function resetGame() {
+    state.score = 0;
+    state.isNewRecord = false;
+    state.gameOver = false;
+    state.nextBossScore = 500;
+    state.bossLevel = 1;
+    bullets = [];
+    enemies = [];
+    powerUps = [];
+    boss = null;
+    particles.clear();
+    player.reset(canvas.width, canvas.height);
+}
+
+setupInputs(canvas, player, () => state, startGame, resetGame);
+setupSettings(state, player, () => {
+    state.highScore = 0;
+    localStorage.setItem(STORAGE_KEY, '0');
+});
+
+function update() {
+    state.frameCount++;
+
+    // Enquanto não iniciar ou no Game Over, pausa a lógica de combate
+    if (!state.started || state.gameOver || state.paused) return;
+
+    player.update(canvas.width, canvas.height);
+    particles.update();
+
+    // Disparo automático
+    if (state.frameCount % 12 === 0) {
+        player.shoot(bullets);
+        sound.playShoot(player.weaponLevel);
+    }
+
+    // Atualiza tiros do jogador
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.y < 0 || b.x < 0 || b.x > canvas.width) {
+            bullets.splice(i, 1);
+        }
+    }
+
+    // Atualiza Power-Ups
+    for (let i = powerUps.length - 1; i >= 0; i--) {
+        const p = powerUps[i];
+        p.y += p.speed;
+
+        const dist = Math.hypot(player.x - p.x, player.y - p.y);
+        if (dist < player.width / 2 + p.radius) {
+            if (p.type === 'weapon') {
+                player.weaponLevel = Math.min(3, player.weaponLevel + 1);
+                player.weaponTimer = 480;
+                particles.explode(p.x, p.y, '#ff9f1c', 12);
+            } else if (p.type === 'shield') {
+                player.hasShield = true;
+                particles.explode(p.x, p.y, '#2ec4b6', 12);
+            } else if (p.type === 'life') {
+                player.lives = Math.min(player.maxLives, player.lives + 1);
+                particles.explode(p.x, p.y, '#ff3366', 12);
+            }
+            sound.playPowerUp();
+            state.score += 25;
+            powerUps.splice(i, 1);
+            continue;
+        }
+
+        if (p.y > canvas.height + p.radius) powerUps.splice(i, 1);
+    }
+
+    // Verifica invocação do Chefão
+    if (!boss && state.score >= state.nextBossScore) {
+        boss = new Boss(canvas.width, state.bossLevel);
+        enemies = [];
+    }
+
+    // --- LÓGICA DO CHEFÃO ---
+    if (boss) {
+        boss.update(canvas.width, state.frameCount);
+
+        for (let j = bullets.length - 1; j >= 0; j--) {
+            const b = bullets[j];
+            if (
+                b.x > boss.x - boss.width / 2 &&
+                b.x < boss.x + boss.width / 2 &&
+                b.y > boss.y - boss.height / 2 &&
+                b.y < boss.y + boss.height / 2
+            ) {
+                bullets.splice(j, 1);
+                particles.explode(b.x, b.y, '#ffea00', 5);
+
+                if (boss.takeDamage(1)) {
+                    sound.playExplosion();
+                    particles.explode(boss.x, boss.y, '#9b5de5', 45);
+                    particles.explode(boss.x, boss.y, '#ffea00', 25);
+
+                    powerUps.push({ x: boss.x - 25, y: boss.y, radius: 14, speed: 2.2, type: 'weapon' });
+                    powerUps.push({ x: boss.x + 25, y: boss.y, radius: 14, speed: 2.2, type: 'shield' });
+
+                    state.score += 200;
+                    state.bossLevel++;
+                    state.nextBossScore = state.score + 500;
+                    boss = null;
+                    break;
+                }
+            }
+        }
+
+        if (boss) {
+            for (let k = boss.bullets.length - 1; k >= 0; k--) {
+                const eb = boss.bullets[k];
+                const dist = Math.hypot(player.x - eb.x, player.y - eb.y);
+                if (dist < player.width / 2 + eb.radius) {
+                    boss.bullets.splice(k, 1);
+                    sound.playHit();
+                    particles.explode(player.x, player.y, '#00d2ff', 22);
+                    if (player.takeDamage()) handleGameOver();
+                }
+            }
+
+            const distBody = Math.hypot(player.x - boss.x, player.y - boss.y);
+            if (distBody < (player.width + boss.width) * 0.4) {
+                sound.playHit();
+                particles.explode(player.x, player.y, '#00d2ff', 22);
+                if (player.takeDamage()) handleGameOver();
+            }
+        }
+    } else {
+        // --- INIMIGOS COMUNS ---
+        const spawnRate = Math.max(20, 50 - Math.floor(state.score / 60));
+        if (state.frameCount % spawnRate === 0) {
+            spawnEnemy(enemies, canvas.width, state.score);
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const enemy = enemies[i];
+            enemy.y += enemy.speed;
+
+            const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+            if (distPlayer < (player.width / 2 + enemy.size / 2) * 0.8) {
+                enemies.splice(i, 1);
+                sound.playHit();
+                particles.explode(player.x, player.y, '#00d2ff', 22);
+                if (player.takeDamage()) handleGameOver();
+                continue;
+            }
+
+            for (let j = bullets.length - 1; j >= 0; j--) {
+                const bullet = bullets[j];
+                const distBullet = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+                if (distBullet < enemy.size / 2 + bullet.radius) {
+                    sound.playExplosion();
+                    particles.explode(enemy.x, enemy.y, '#ff4b5c', 14);
+                    particles.explode(enemy.x, enemy.y, '#ffea00', 6);
+                    trySpawnPowerUp(powerUps, enemy.x, enemy.y);
+                    enemies.splice(i, 1);
+                    bullets.splice(j, 1);
+                    state.score += 10;
+                    break;
+                }
+            }
+
+            if (enemy && enemy.y > canvas.height + enemy.size) {
+                enemies.splice(i, 1);
+            }
+        }
+    }
+}
+
+function draw() {
+    ctx.fillStyle = '#090a0f';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // As estrelas continuam passando mesmo na tela inicial
+    updateAndDrawStars(ctx, stars, canvas.width, canvas.height);
+    
+    if (state.started) {
+        drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
+        if (boss) boss.draw(ctx, canvas.width);
+        particles.draw(ctx);
+    }
+
+    player.draw(ctx, state.frameCount);
+    drawUI(ctx, canvas, state, player);
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
