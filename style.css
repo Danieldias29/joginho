@@ -271,3 +271,18 @@ input[type="range"] {
     from { transform: scale(1); box-shadow: 0 0 12px rgba(255, 234, 0, 0.6); }
     to { transform: scale(1.06); box-shadow: 0 0 26px rgba(255, 234, 0, 1); }
 }
+@media (min-width: 600px) {
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #040508;
+    }
+
+    canvas {
+        max-width: 480px;
+        border-left: 1px solid rgba(0, 210, 255, 0.25);
+        border-right: 1px solid rgba(0, 210, 255, 0.25);
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+    }
+}

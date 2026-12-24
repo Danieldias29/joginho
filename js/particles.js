@@ -1,5 +1,5 @@
 export class ParticleSystem {
-    constructor(maxParticles = 120) {
+    constructor(maxParticles = 80) {
         this.particles = [];
         this.maxParticles = maxParticles;
     }

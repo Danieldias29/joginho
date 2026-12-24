@@ -20,6 +20,10 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const STORAGE_KEY = 'defensor_estelar_highscore';
 const savedHighScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
 
+// Dimensões lógicas da tela (independente do zoom/DPR do celular)
+let viewWidth = canvas.clientWidth || window.innerWidth;
+let viewHeight = canvas.clientHeight || window.innerHeight;
+
 const state = {
     started: false,
     paused: false,
@@ -40,26 +44,23 @@ const state = {
     specialActiveTimer: 0
 };
 
-const background = new BackgroundManager(window.innerWidth, window.innerHeight);
+const background = new BackgroundManager(viewWidth, viewHeight);
 
 function resize() {
-    // Limita a escala de pixels a no máximo 1.5x para manter 60 FPS em telas 4K/Retina
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    viewWidth = canvas.clientWidth || window.innerWidth;
+    viewHeight = canvas.clientHeight || window.innerHeight;
 
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    canvas.width = viewWidth * dpr;
+    canvas.height = viewHeight * dpr;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    background.resize(width, height);
+    background.resize(viewWidth, viewHeight);
 }
 window.addEventListener('resize', resize);
 resize();
 
-const player = new Player(canvas.width, canvas.height);
+const player = new Player(viewWidth, viewHeight);
 const particles = new ParticleSystem();
 let bullets = [];
 let enemies = [];
@@ -75,17 +76,20 @@ const menuHighScore = document.getElementById('menuHighScore');
 
 if (menuHighScore) menuHighScore.textContent = state.highScore;
 
-function handleGameOver() {
-    state.gameOver = true;
-    state.specialActiveTimer = 0;
-    if (specialBtn) specialBtn.classList.add('hidden');
-    sound.setBossMusic(false);
-
+function saveHighScore() {
     if (state.score > state.highScore) {
         state.highScore = state.score;
         state.isNewRecord = true;
         localStorage.setItem(STORAGE_KEY, state.highScore.toString());
     }
+}
+
+function handleGameOver() {
+    state.gameOver = true;
+    state.specialActiveTimer = 0;
+    if (specialBtn) specialBtn.classList.add('hidden');
+    sound.setBossMusic(false);
+    saveHighScore();
 }
 
 function handleVictory() {
@@ -94,12 +98,7 @@ function handleVictory() {
     if (specialBtn) specialBtn.classList.add('hidden');
     sound.setBossMusic(false);
     sound.playVictory();
-
-    if (state.score > state.highScore) {
-        state.highScore = state.score;
-        state.isNewRecord = true;
-        localStorage.setItem(STORAGE_KEY, state.highScore.toString());
-    }
+    saveHighScore();
 }
 
 function advanceLevel() {
@@ -108,8 +107,8 @@ function advanceLevel() {
         return;
     }
 
-    powerUps.push({ x: canvas.width / 2 - 25, y: 120, radius: 14, speed: 2.2, type: 'weapon' });
-    powerUps.push({ x: canvas.width / 2 + 25, y: 120, radius: 14, speed: 2.2, type: 'shield' });
+    powerUps.push({ x: viewWidth / 2 - 25, y: 120, radius: 14, speed: 2.2, type: 'weapon' });
+    powerUps.push({ x: viewWidth / 2 + 25, y: 120, radius: 14, speed: 2.2, type: 'shield' });
 
     state.currentLevel++;
     state.levelData = getLevelConfig(state.currentLevel);
@@ -138,7 +137,7 @@ function resetGame() {
     powerUps = [];
     boss = null;
     particles.clear();
-    player.reset(canvas.width, canvas.height);
+    player.reset(viewWidth, viewHeight);
     background.setTheme(state.levelData.bgTheme);
     sound.setBossMusic(false);
 }
@@ -156,7 +155,7 @@ function activateSpecial(e) {
     if (state.specialCharge < state.specialMax || state.paused || state.gameOver || state.victory) return;
 
     state.specialCharge = 0;
-    state.specialActiveTimer = 90; // Dura 1.5 segundos
+    state.specialActiveTimer = 90;
     if (specialBtn) specialBtn.classList.add('hidden');
     sound.playSpecial();
     particles.explode(player.x, player.y - 20, '#ffea00', 25);
@@ -165,7 +164,16 @@ function activateSpecial(e) {
 playBtn.addEventListener('click', startGame);
 if (specialBtn) specialBtn.addEventListener('click', activateSpecial);
 
-setupInputs(canvas, player, () => state, startGame, resetGame);
+// Chamada única e no lugar certo (após todas as funções existirem)
+const updateKeyboard = setupInputs(
+    canvas,
+    player,
+    () => state,
+    startGame,
+    resetGame,
+    activateSpecial
+);
+
 setupSettings(state, player, () => {
     state.highScore = 0;
     localStorage.setItem(STORAGE_KEY, '0');
@@ -174,10 +182,13 @@ setupSettings(state, player, () => {
 function update() {
     state.frameCount++;
 
-    // Pausa toda a lógica se não começou, acabou ou está no menu
     if (!state.started || state.gameOver || state.victory || state.paused) return;
 
-    player.update(canvas.width, canvas.height);
+   if (typeof updateKeyboard === 'function') {
+    updateKeyboard(viewWidth, viewHeight);
+    }
+
+    player.update(viewWidth, viewHeight);
     particles.update();
 
     if (state.levelBannerTimer > 0) state.levelBannerTimer--;
@@ -226,7 +237,7 @@ function update() {
         const b = bullets[i];
         b.x += b.vx;
         b.y += b.vy;
-        if (b.y < 0 || b.x < 0 || b.x > canvas.width) {
+        if (b.y < 0 || b.x < 0 || b.x > viewWidth) {
             bullets.splice(i, 1);
         }
     }
@@ -255,13 +266,13 @@ function update() {
             continue;
         }
 
-        if (p.y > canvas.height + p.radius) powerUps.splice(i, 1);
+        if (p.y > viewHeight + p.radius) powerUps.splice(i, 1);
     }
 
     // --- VERIFICA FIM DA ONDA DA FASE ---
     if (!boss && state.levelKills >= state.levelData.killsToBoss) {
         if (state.levelData.hasBoss) {
-            boss = new Boss(canvas.width, state.levelData);
+            boss = new Boss(viewWidth, state.levelData);
             state.bossActive = true;
             sound.setBossMusic(true);
             enemies = [];
@@ -274,7 +285,7 @@ function update() {
 
     // --- LÓGICA DO CHEFÃO ---
     if (boss) {
-        boss.update(canvas.width, state.frameCount, player);
+        boss.update(viewWidth, state.frameCount, player);
 
         for (let j = bullets.length - 1; j >= 0; j--) {
             const b = bullets[j];
@@ -309,91 +320,100 @@ function update() {
                 if (dist < player.width / 2 + eb.radius) {
                     boss.bullets.splice(k, 1);
                     sound.playHit();
-                    particles.explode(player.x, player.y, '#00d2ff', 22);
-                    if (player.takeDamage()) handleGameOver();
-                }
-            }
 
-            const distBody = Math.hypot(player.x - boss.x, player.y - boss.y);
-            if (distBody < (player.width + boss.width) * 0.4) {
-                sound.playHit();
-                particles.explode(player.x, player.y, '#00d2ff', 22);
-                if (player.takeDamage()) handleGameOver();
-            }
-        }
-    } else {
+particles.explode(player.x, player.y, '#00d2ff', 22);
+if (player.takeDamage()) handleGameOver();
+}
+}
+const distBody = Math.hypot(player.x - boss.x, player.y - boss.y);
+if (distBody < (player.width + boss.width) * 0.4) {
+sound.playHit();
+particles.explode(player.x, player.y, '#00d2ff', 22);
+if (player.takeDamage()) handleGameOver();
+}
+}
+} else {
 // --- INIMIGOS COMUNS ---
-    if (state.frameCount % state.levelData.spawnRate === 0) {
-        spawnEnemy(enemies, canvas.width, state.levelData);
-    }
-    updateEnemies(enemies, canvas.width);
-    for (let i = enemies.length - 1; i >= 0; i--) {
-        const enemy = enemies[i];
-        const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-        if (distPlayer < (player.width / 2 + enemy.size / 2) * 0.8) {
-            enemies.splice(i, 1);
-            sound.playHit();
-            particles.explode(player.x, player.y, '#00d2ff', 22);
-            if (player.takeDamage()) handleGameOver();
-            continue;
-        }
-    for (let j = bullets.length - 1; j >= 0; j--) {
-        const bullet = bullets[j];
-        const distBullet = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
-        if (distBullet < enemy.size / 2 + bullet.radius) {
-            bullets.splice(j, 1);
-            enemy.hp--;
-            enemy.hitFlash = 4;
-            if (enemy.hp <= 0) {
-                sound.playExplosion();
-                const blastColor = enemy.type === 'tank' ? '#8338ec' : (enemy.type === 'zigzag' ? '#ffbe0b' : '#ff4b5c');
-                particles.explode(enemy.x, enemy.y, blastColor, 16);
-                particles.explode(enemy.x, enemy.y, '#ffea00', 6);
-                trySpawnPowerUp(powerUps, enemy.x, enemy.y);
-                enemies.splice(i, 1);
-                state.score += enemy.points;
-                state.levelKills++;
-// Carrega a energia do Tiro Especial
-                if (state.specialCharge < state.specialMax) {
-                state.specialCharge = Math.min(state.specialMax, state.specialCharge + 10);
-                    if (state.specialCharge >= state.specialMax && specialBtn) {
-                        specialBtn.classList.remove('hidden');
-                    }
-                }
-            } else {
-                particles.explode(bullet.x, bullet.y, '#ffffff', 5);
-            }
-            break;
-        }
-    }
-        if (enemy && enemy.y > canvas.height + enemy.size) {
-            enemies.splice(i, 1);
-        }
-        }
-    }
+if (state.frameCount % state.levelData.spawnRate === 0) {
+spawnEnemy(enemies, viewWidth, state.levelData);
+}
+updateEnemies(enemies, viewWidth);
+for (let i = enemies.length - 1; i >= 0; i--) {
+const enemy = enemies[i];
+const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+if (distPlayer < (player.width / 2 + enemy.size / 2) * 0.8) {
+enemies.splice(i, 1);
+sound.playHit();
+particles.explode(player.x, player.y, '#00d2ff', 22);
+if (player.takeDamage()) handleGameOver();
+continue;
+}
+for (let j = bullets.length - 1; j >= 0; j--) {
+const bullet = bullets[j];
+const distBullet = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+if (distBullet < enemy.size / 2 + bullet.radius) {
+bullets.splice(j, 1);
+enemy.hp--;
+enemy.hitFlash = 4;
+if (enemy.hp <= 0) {
+sound.playExplosion();
+const blastColor = enemy.type === 'tank' ? '#8338ec' : (enemy.type === 'zigzag' ? '#ffbe0b' : '#ff4b5c');
+particles.explode(enemy.x, enemy.y, blastColor, 16);
+particles.explode(enemy.x, enemy.y, '#ffea00', 6);
+trySpawnPowerUp(powerUps, enemy.x, enemy.y);
+enemies.splice(i, 1);
+state.score += enemy.points;
+state.levelKills++;
+if (state.specialCharge < state.specialMax) {
+state.specialCharge = Math.min(state.specialMax, state.specialCharge + 10);
+if (state.specialCharge >= state.specialMax && specialBtn) {
+specialBtn.classList.remove('hidden');
+}
+}
+} else {
+particles.explode(bullet.x, bullet.y, '#ffffff', 5);
+}
+break;
+}
+}
+if (enemy && enemy.y > viewHeight + enemy.size) {
+enemies.splice(i, 1);
+}
+}
+}
 }
 function draw() {
-    background.updateAndDraw(ctx, state.levelData.bgColor, state.paused);
-    if (state.started) {
-        drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
-        if (boss) boss.draw(ctx, canvas.width);
-        particles.draw(ctx);
-    }
-    if (state.specialActiveTimer > 0) {
-        const beamWidth = 64 + Math.sin(state.frameCount * 0.8) * 12;
-        ctx.save();
-        ctx.fillStyle = 'rgba(255, 234, 0, 0.35)';
-        ctx.fillRect(player.x - beamWidth / 2, 0, beamWidth, player.y);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(player.x - beamWidth * 0.22, 0, beamWidth * 0.44, player.y);
-        ctx.restore();
-    }
-    player.draw(ctx, state.frameCount);
-    drawUI(ctx, canvas, state, player);
+background.updateAndDraw(ctx, state.levelData.bgColor, state.paused);
+if (state.started) {
+drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
+if (boss) boss.draw(ctx, viewWidth);
+particles.draw(ctx);
 }
+if (state.specialActiveTimer > 0) {
+const beamWidth = 64 + Math.sin(state.frameCount * 0.8) * 12;
+ctx.save();
+ctx.fillStyle = 'rgba(255, 234, 0, 0.35)';
+ctx.fillRect(player.x - beamWidth / 2, 0, beamWidth, player.y);
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(player.x - beamWidth * 0.22, 0, beamWidth * 0.44, player.y);
+ctx.restore();
+}
+player.draw(ctx, state.frameCount);
+// Passa o objeto lógico { width: viewWidth, height: viewHeight } para a UI
+drawUI(ctx, { width: viewWidth, height: viewHeight }, state, player);
+}
+// Pausa automaticamente ao minimizar ou trocar de aba
+document.addEventListener('visibilitychange', () => {
+if (document.hidden && state.started && !state.gameOver && !state.victory) {
+state.paused = true;
+const settingsModal = document.getElementById('settingsModal');
+if (settingsModal) settingsModal.classList.remove('hidden');
+}
+});
 function gameLoop() {
 update();
 draw();
 requestAnimationFrame(gameLoop);
 }
 gameLoop();
+
