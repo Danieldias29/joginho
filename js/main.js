@@ -15,7 +15,7 @@ import { getLevelConfig } from './levels.js';
 import { BackgroundManager } from './background.js';
 
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false });
 
 const STORAGE_KEY = 'defensor_estelar_highscore';
 const savedHighScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
@@ -43,9 +43,18 @@ const state = {
 const background = new BackgroundManager(window.innerWidth, window.innerHeight);
 
 function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    background.resize(canvas.width, canvas.height);
+    // Limita a escala de pixels a no máximo 1.5x para manter 60 FPS em telas 4K/Retina
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    background.resize(width, height);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -308,79 +317,79 @@ function update() {
             const distBody = Math.hypot(player.x - boss.x, player.y - boss.y);
             if (distBody < (player.width + boss.width) * 0.4) {
                 sound.playHit();
-particles.explode(player.x, player.y, '#00d2ff', 22);
-if (player.takeDamage()) handleGameOver();
-}
-}
-} else {
+                particles.explode(player.x, player.y, '#00d2ff', 22);
+                if (player.takeDamage()) handleGameOver();
+            }
+        }
+    } else {
 // --- INIMIGOS COMUNS ---
-if (state.frameCount % state.levelData.spawnRate === 0) {
-spawnEnemy(enemies, canvas.width, state.levelData);
-}
-updateEnemies(enemies, canvas.width);
-for (let i = enemies.length - 1; i >= 0; i--) {
-const enemy = enemies[i];
-const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-if (distPlayer < (player.width / 2 + enemy.size / 2) * 0.8) {
-enemies.splice(i, 1);
-sound.playHit();
-particles.explode(player.x, player.y, '#00d2ff', 22);
-if (player.takeDamage()) handleGameOver();
-continue;
-}
-for (let j = bullets.length - 1; j >= 0; j--) {
-const bullet = bullets[j];
-const distBullet = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
-if (distBullet < enemy.size / 2 + bullet.radius) {
-bullets.splice(j, 1);
-enemy.hp--;
-enemy.hitFlash = 4;
-if (enemy.hp <= 0) {
-sound.playExplosion();
-const blastColor = enemy.type === 'tank' ? '#8338ec' : (enemy.type === 'zigzag' ? '#ffbe0b' : '#ff4b5c');
-particles.explode(enemy.x, enemy.y, blastColor, 16);
-particles.explode(enemy.x, enemy.y, '#ffea00', 6);
-trySpawnPowerUp(powerUps, enemy.x, enemy.y);
-enemies.splice(i, 1);
-state.score += enemy.points;
-state.levelKills++;
+    if (state.frameCount % state.levelData.spawnRate === 0) {
+        spawnEnemy(enemies, canvas.width, state.levelData);
+    }
+    updateEnemies(enemies, canvas.width);
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const enemy = enemies[i];
+        const distPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+        if (distPlayer < (player.width / 2 + enemy.size / 2) * 0.8) {
+            enemies.splice(i, 1);
+            sound.playHit();
+            particles.explode(player.x, player.y, '#00d2ff', 22);
+            if (player.takeDamage()) handleGameOver();
+            continue;
+        }
+    for (let j = bullets.length - 1; j >= 0; j--) {
+        const bullet = bullets[j];
+        const distBullet = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+        if (distBullet < enemy.size / 2 + bullet.radius) {
+            bullets.splice(j, 1);
+            enemy.hp--;
+            enemy.hitFlash = 4;
+            if (enemy.hp <= 0) {
+                sound.playExplosion();
+                const blastColor = enemy.type === 'tank' ? '#8338ec' : (enemy.type === 'zigzag' ? '#ffbe0b' : '#ff4b5c');
+                particles.explode(enemy.x, enemy.y, blastColor, 16);
+                particles.explode(enemy.x, enemy.y, '#ffea00', 6);
+                trySpawnPowerUp(powerUps, enemy.x, enemy.y);
+                enemies.splice(i, 1);
+                state.score += enemy.points;
+                state.levelKills++;
 // Carrega a energia do Tiro Especial
-if (state.specialCharge < state.specialMax) {
-state.specialCharge = Math.min(state.specialMax, state.specialCharge + 10);
-if (state.specialCharge >= state.specialMax && specialBtn) {
-specialBtn.classList.remove('hidden');
-}
-}
-} else {
-particles.explode(bullet.x, bullet.y, '#ffffff', 5);
-}
-break;
-}
-}
-if (enemy && enemy.y > canvas.height + enemy.size) {
-enemies.splice(i, 1);
-}
-}
-}
+                if (state.specialCharge < state.specialMax) {
+                state.specialCharge = Math.min(state.specialMax, state.specialCharge + 10);
+                    if (state.specialCharge >= state.specialMax && specialBtn) {
+                        specialBtn.classList.remove('hidden');
+                    }
+                }
+            } else {
+                particles.explode(bullet.x, bullet.y, '#ffffff', 5);
+            }
+            break;
+        }
+    }
+        if (enemy && enemy.y > canvas.height + enemy.size) {
+            enemies.splice(i, 1);
+        }
+        }
+    }
 }
 function draw() {
-background.updateAndDraw(ctx, state.levelData.bgColor, state.paused);
-if (state.started) {
-drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
-if (boss) boss.draw(ctx, canvas.width);
-particles.draw(ctx);
-}
-if (state.specialActiveTimer > 0) {
-const beamWidth = 64 + Math.sin(state.frameCount * 0.8) * 12;
-ctx.save();
-ctx.fillStyle = 'rgba(255, 234, 0, 0.35)';
-ctx.fillRect(player.x - beamWidth / 2, 0, beamWidth, player.y);
-ctx.fillStyle = '#ffffff';
-ctx.fillRect(player.x - beamWidth * 0.22, 0, beamWidth * 0.44, player.y);
-ctx.restore();
-}
-player.draw(ctx, state.frameCount);
-drawUI(ctx, canvas, state, player);
+    background.updateAndDraw(ctx, state.levelData.bgColor, state.paused);
+    if (state.started) {
+        drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
+        if (boss) boss.draw(ctx, canvas.width);
+        particles.draw(ctx);
+    }
+    if (state.specialActiveTimer > 0) {
+        const beamWidth = 64 + Math.sin(state.frameCount * 0.8) * 12;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 234, 0, 0.35)';
+        ctx.fillRect(player.x - beamWidth / 2, 0, beamWidth, player.y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(player.x - beamWidth * 0.22, 0, beamWidth * 0.44, player.y);
+        ctx.restore();
+    }
+    player.draw(ctx, state.frameCount);
+    drawUI(ctx, canvas, state, player);
 }
 function gameLoop() {
 update();

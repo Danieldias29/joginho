@@ -129,36 +129,35 @@ export class BackgroundManager {
             }
 
             ctx.save();
+            // No js/background.js, substitua o desenho de 'nebulaCloud' e 'planet' por:
             if (obj.type === 'nebulaCloud') {
-                const grad = ctx.createRadialGradient(obj.x, obj.y, 10, obj.x, obj.y, obj.radius);
-                grad.addColorStop(0, obj.color);
-                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
-                ctx.fill();
-
-            } else if (obj.type === 'planet') {
-                // Brilho atmosférico
-                const grad = ctx.createRadialGradient(obj.x, obj.y, obj.radius * 0.8, obj.x, obj.y, obj.radius * 1.35);
-                grad.addColorStop(0, obj.glow);
-                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.arc(obj.x, obj.y, obj.radius * 1.35, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Corpo do planeta com sombra
                 ctx.fillStyle = obj.color;
                 ctx.beginPath();
                 ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
                 ctx.fill();
-
+                ctx.beginPath();
+                ctx.arc(obj.x, obj.y, obj.radius * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            
+            } else if (obj.type === 'planet') {
+                // Aura atmosférica leve (sem createRadialGradient)
+                ctx.fillStyle = obj.glow;
+                ctx.beginPath();
+                ctx.arc(obj.x, obj.y, obj.radius * 1.25, 0, Math.PI * 2);
+                ctx.fill();
+            
+                // Corpo do planeta
+                ctx.fillStyle = obj.color;
+                ctx.beginPath();
+                ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+                ctx.fill();
+            
                 // Sombra crescente
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
                 ctx.beginPath();
                 ctx.arc(obj.x + obj.radius * 0.25, obj.y + obj.radius * 0.2, obj.radius * 0.95, 0, Math.PI * 2);
                 ctx.fill();
+            
 
             } else if (obj.type === 'ringedPlanet') {
                 // Planeta
