@@ -245,3 +245,29 @@ input[type="range"] {
     color: #090a0f;
     font-size: 16px;
 }
+#specialBtn {
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    background: linear-gradient(135deg, #ffea00 0%, #ff9f1c 100%);
+    color: #090a0f;
+    border: 2px solid #ffffff;
+    border-radius: 30px;
+    padding: 14px 22px;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    cursor: pointer;
+    z-index: 12;
+    box-shadow: 0 0 20px rgba(255, 234, 0, 0.75);
+    animation: pulseSpecial 0.8s infinite alternate;
+}
+
+#specialBtn:active {
+    transform: scale(0.92);
+}
+
+@keyframes pulseSpecial {
+    from { transform: scale(1); box-shadow: 0 0 12px rgba(255, 234, 0, 0.6); }
+    to { transform: scale(1.06); box-shadow: 0 0 26px rgba(255, 234, 0, 1); }
+}

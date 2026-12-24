@@ -123,5 +123,20 @@ export function drawUI(ctx, canvas, state, player) {
         ctx.font = 'bold 19px sans-serif';
         ctx.fillText('Toque na tela para jogar novamente', canvas.width / 2, canvas.height / 2 + 110);
     }
+        // Barra de Carga do Tiro Especial
+    const specBarY = player.weaponLevel > 1 ? 116 : 104;
+    const specWidth = 100;
+    const specProgress = Math.min(1, state.specialCharge / state.specialMax);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.fillRect(20, specBarY, specWidth, 7);
+
+    ctx.fillStyle = specProgress >= 1 ? '#ffea00' : '#00f5d4';
+    ctx.fillRect(20, specBarY, specWidth * specProgress, 7);
+
+    ctx.fillStyle = specProgress >= 1 ? '#ffea00' : '#aaaaaa';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(specProgress >= 1 ? '⚡ ESPECIAL PRONTO!' : 'Energia Especial', 20, specBarY + 19);
 
 }
