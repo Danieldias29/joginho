@@ -5,8 +5,6 @@ import { sound } from './audio.js';
 import { ParticleSystem } from './particles.js';
 import { Boss } from './boss.js';
 import {
-    createStars,
-    updateAndDrawStars,
     spawnEnemy,
     updateEnemies,
     trySpawnPowerUp,
@@ -18,13 +16,6 @@ import { BackgroundManager } from './background.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-
-function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-}
-window.addEventListener('resize', resize);
-resize();
 
 const STORAGE_KEY = 'defensor_estelar_highscore';
 const savedHighScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
@@ -46,15 +37,22 @@ const state = {
     levelBannerTimer: 150
 };
 
+const background = new BackgroundManager(window.innerWidth, window.innerHeight);
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    background.resize(canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
 const player = new Player(canvas.width, canvas.height);
 const particles = new ParticleSystem();
 let bullets = [];
 let enemies = [];
 let powerUps = [];
 let boss = null;
-const background = new BackgroundManager(canvas.width, canvas.height);
-
-
 
 function handleGameOver() {
     state.gameOver = true;
@@ -65,6 +63,7 @@ function handleGameOver() {
         localStorage.setItem(STORAGE_KEY, state.highScore.toString());
     }
 }
+
 function handleVictory() {
     state.victory = true;
     sound.setBossMusic(false);
@@ -76,11 +75,30 @@ function handleVictory() {
     }
 }
 
+// --- NOVA FUNÇÃO CENTRALIZADA DE PASSAGEM DE FASE ---
+function advanceLevel() {
+    if (state.currentLevel >= 20) {
+        handleVictory();
+        return;
+    }
+
+    // Recompensa ao concluir a fase
+    powerUps.push({ x: canvas.width / 2 - 25, y: 120, radius: 14, speed: 2.2, type: 'weapon' });
+    powerUps.push({ x: canvas.width / 2 + 25, y: 120, radius: 14, speed: 2.2, type: 'shield' });
+
+    state.currentLevel++;
+    state.levelData = getLevelConfig(state.currentLevel);
+    background.setTheme(state.levelData.bgTheme);
+    state.levelKills = 0;
+    state.bossActive = false;
+    state.levelBannerTimer = 150;
+}
+
 function resetGame() {
     state.score = 0;
     state.isNewRecord = false;
     state.gameOver = false;
-    state.victory = false
+    state.victory = false;
     state.currentLevel = 1;
     state.levelData = getLevelConfig(1);
     state.levelKills = 0;
@@ -103,7 +121,6 @@ const menuHighScore = document.getElementById('menuHighScore');
 
 if (menuHighScore) menuHighScore.textContent = state.highScore;
 
-
 function startGame() {
     sound.init();
     sound.startMusic();
@@ -114,7 +131,6 @@ function startGame() {
 
 playBtn.addEventListener('click', startGame);
 
-// Agora sim chama setupInputs e setupSettings:
 setupInputs(canvas, player, () => state, startGame, resetGame);
 setupSettings(state, player, () => {
     state.highScore = 0;
@@ -174,12 +190,20 @@ function update() {
         if (p.y > canvas.height + p.radius) powerUps.splice(i, 1);
     }
 
-    // Invoca o Chefão ao atingir a meta de abates da fase
+    // --- VERIFICA FIM DA ONDA DA FASE ---
     if (!boss && state.levelKills >= state.levelData.killsToBoss) {
-        boss = new Boss(canvas.width, state.levelData);
-        state.bossActive = true;
-        sound.setBossMusic(true);
-        enemies = [];
+        if (state.levelData.hasBoss) {
+            // Fase COM Chefão: invoca o Boss
+            boss = new Boss(canvas.width, state.levelData);
+            state.bossActive = true;
+            sound.setBossMusic(true);
+            enemies = [];
+        } else {
+            // Fase SEM Chefão: limpa inimigos e passa direto para a próxima fase!
+            sound.playPowerUp();
+            enemies = [];
+            advanceLevel();
+        }
     }
 
     // --- LÓGICA DO CHEFÃO ---
@@ -203,27 +227,12 @@ function update() {
                     particles.explode(boss.x, boss.y, '#00f5d4', 50);
                     particles.explode(boss.x, boss.y, '#ffea00', 30);
 
-                    state.score += 500; // Bônus por derrotar o chefão
+                    state.score += 500;
                     state.bossActive = false;
                     boss = null;
-                            
-                    // Se derrotou o Chefão do Nível 4, zera o jogo!
-                    if (state.currentLevel >= 4) {
-                        handleVictory();
-                    } else {
-                        // Caso contrário, avança para a próxima fase normalmente
-                        powerUps.push({ x: canvas.width / 2 - 25, y: 120, radius: 14, speed: 2.2, type: 'weapon' });
-                        powerUps.push({ x: canvas.width / 2 + 25, y: 120, radius: 14, speed: 2.2, type: 'shield' });
-                       
-                        state.currentLevel++;
-                        state.levelData = getLevelConfig(state.currentLevel);
-                        background.setTheme(state.levelData.bgTheme);
-                        state.levelKills = 0;
-                        state.levelBannerTimer = 150;
-                    }
+                    advanceLevel();
                     break;
-                }           
-
+                }
             }
         }
 
@@ -247,13 +256,11 @@ function update() {
             }
         }
     } else {
-     // --- INIMIGOS COMUNS ---
+        // --- INIMIGOS COMUNS ---
         if (state.frameCount % state.levelData.spawnRate === 0) {
-            // 1. Passa o objeto state.levelData completo
             spawnEnemy(enemies, canvas.width, state.levelData);
         }
 
-        // 2. Atualiza movimento vertical e zigue-zague
         updateEnemies(enemies, canvas.width);
 
         for (let i = enemies.length - 1; i >= 0; i--) {
@@ -276,7 +283,6 @@ function update() {
                     enemy.hp--;
                     enemy.hitFlash = 4;
 
-                    // 3. Só destrói quando a vida (hp) zerar
                     if (enemy.hp <= 0) {
                         sound.playExplosion();
                         const blastColor = enemy.type === 'tank' ? '#8338ec' : (enemy.type === 'zigzag' ? '#ffbe0b' : '#ff4b5c');
@@ -287,7 +293,6 @@ function update() {
                         state.score += enemy.points;
                         state.levelKills++;
                     } else {
-                        // Faísca branca na blindagem do Tanque
                         particles.explode(bullet.x, bullet.y, '#ffffff', 5);
                     }
                     break;
@@ -295,29 +300,24 @@ function update() {
             }
 
             if (enemy && enemy.y > canvas.height + enemy.size) {
-                enemies.splice(i, 1);            }
-
+                enemies.splice(i, 1);
+            }
         }
     }
 }
 function draw() {
     background.updateAndDraw(ctx, state.levelData.bgColor, state.paused);
-
     if (state.started) {
         drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
         if (boss) boss.draw(ctx, canvas.width);
         particles.draw(ctx);
     }
-
     player.draw(ctx, state.frameCount);
     drawUI(ctx, canvas, state, player);
 }
-
-
 function gameLoop() {
     update();
     draw();
     requestAnimationFrame(gameLoop);
 }
-
 gameLoop();
