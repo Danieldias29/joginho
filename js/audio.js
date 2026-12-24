@@ -2,9 +2,12 @@ class SoundManager {
     constructor() {
         this.ctx = null;
         this.muted = false;
+        this.bgmInterval = null;
+        this.step = 0;
+        this.isBossTheme = false;
     }
 
-    // Inicializa e desbloqueia o áudio no primeiro toque na tela
+    // Inicializa e desbloqueia o áudio no primeiro toque
     init() {
         if (!this.ctx) {
             const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -15,7 +18,75 @@ class SoundManager {
         }
     }
 
-    // Som de laser/tiro
+    // --- TRILHA SONORA ESPACIAL EM LOOP ---
+    startMusic() {
+        this.init();
+        if (this.bgmInterval) return;
+
+        // Notas graves (linha de baixo) e notas agudas (arpejo espacial) em Hz
+        const bassNormal = [110, 110, 130.81, 146.83, 98, 98, 130.81, 146.83];
+        const leadNormal = [440, 523.25, 659.25, 523.25, 392, 493.88, 587.33, 493.88];
+
+        // Tema mais tenso e rápido para batalhas contra Chefões
+        const bassBoss = [82.41, 82.41, 98, 82.41, 87.31, 87.31, 110, 98];
+        const leadBoss = [329.63, 392, 493.88, 659.25, 349.23, 440, 523.25, 698.46];
+
+        this.bgmInterval = setInterval(() => {
+            if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+
+            const now = this.ctx.currentTime;
+            const bassNotes = this.isBossTheme ? bassBoss : bassNormal;
+            const leadNotes = this.isBossTheme ? leadBoss : leadNormal;
+
+            const bassFreq = bassNotes[this.step % bassNotes.length];
+            const leadFreq = leadNotes[this.step % leadNotes.length];
+
+            // 1. Sintetizador de Baixo (Pulso grave)
+            const bassOsc = this.ctx.createOscillator();
+            const bassGain = this.ctx.createGain();
+            bassOsc.type = 'triangle';
+            bassOsc.frequency.setValueAtTime(bassFreq, now);
+
+            bassGain.gain.setValueAtTime(0.055, now);
+            bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+            bassOsc.connect(bassGain);
+            bassGain.connect(this.ctx.destination);
+            bassOsc.start(now);
+            bassOsc.stop(now + 0.22);
+
+            // 2. Arpejo Espacial (Toca a cada 2 passos para não poluir)
+            if (this.step % 2 === 0 || this.isBossTheme) {
+                const leadOsc = this.ctx.createOscillator();
+                const leadGain = this.ctx.createGain();
+                leadOsc.type = 'sine';
+                leadOsc.frequency.setValueAtTime(leadFreq, now);
+
+                leadGain.gain.setValueAtTime(0.025, now);
+                leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                leadOsc.connect(leadGain);
+                leadGain.connect(this.ctx.destination);
+                leadOsc.start(now);
+                leadOsc.stop(now + 0.18);
+            }
+
+            this.step++;
+        }, 230); // Ritmo constante (230ms por nota)
+    }
+
+    stopMusic() {
+        if (this.bgmInterval) {
+            clearInterval(this.bgmInterval);
+            this.bgmInterval = null;
+        }
+    }
+
+    setBossMusic(active) {
+        this.isBossTheme = active;
+    }
+
+    // --- EFEITOS SONOROS (SFX) ---
     playShoot(weaponLevel = 1) {
         if (this.muted || !this.ctx) return;
 
@@ -23,14 +94,13 @@ class SoundManager {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
 
-        // Muda ligeiramente o tom se estiver com tiro duplo ou triplo
         osc.type = weaponLevel > 1 ? 'sawtooth' : 'square';
         const startFreq = weaponLevel > 1 ? 650 : 520;
 
         osc.frequency.setValueAtTime(startFreq, now);
         osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
 
-        gain.gain.setValueAtTime(0.06, now); // Volume baixo para não cansar
+        gain.gain.setValueAtTime(0.045, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
         osc.connect(gain);
@@ -40,7 +110,6 @@ class SoundManager {
         osc.stop(now + 0.08);
     }
 
-    // Som de explosão (ruído branco filtrado)
     playExplosion() {
         if (this.muted || !this.ctx) return;
 
@@ -50,7 +119,6 @@ class SoundManager {
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
 
-        // Gera estática aleatória
         for (let i = 0; i < bufferSize; i++) {
             data[i] = Math.random() * 2 - 1;
         }
@@ -58,14 +126,13 @@ class SoundManager {
         const noise = this.ctx.createBufferSource();
         noise.buffer = buffer;
 
-        // Filtro grave para soar como explosão espacial
         const filter = this.ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.setValueAtTime(600, now);
         filter.frequency.exponentialRampToValueAtTime(60, now + duration);
 
         const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.setValueAtTime(0.18, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         noise.connect(filter);
@@ -75,7 +142,6 @@ class SoundManager {
         noise.start(now);
     }
 
-    // Som agudo e alegre ao pegar Power-Up
     playPowerUp() {
         if (this.muted || !this.ctx) return;
 
@@ -98,7 +164,6 @@ class SoundManager {
         osc.stop(now + 0.25);
     }
 
-    // Som grave de impacto ao perder escudo ou vida
     playHit() {
         if (this.muted || !this.ctx) return;
 
@@ -110,7 +175,7 @@ class SoundManager {
         osc.frequency.setValueAtTime(160, now);
         osc.frequency.linearRampToValueAtTime(45, now + 0.3);
 
-        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.setValueAtTime(0.16, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
 
         osc.connect(gain);

@@ -57,6 +57,7 @@ const background = new BackgroundManager(canvas.width, canvas.height);
 
 function handleGameOver() {
     state.gameOver = true;
+    sound.setBossMusic(false);
     if (state.score > state.highScore) {
         state.highScore = state.score;
         state.isNewRecord = true;
@@ -80,6 +81,7 @@ function resetGame() {
     particles.clear();
     player.reset(canvas.width, canvas.height);
     background.setTheme(state.levelData.bgTheme);
+    sound.setBossMusic(false);
 }
 
 const startScreen = document.getElementById('startScreen');
@@ -89,8 +91,10 @@ const menuHighScore = document.getElementById('menuHighScore');
 
 if (menuHighScore) menuHighScore.textContent = state.highScore;
 
+
 function startGame() {
     sound.init();
+    sound.startMusic();
     state.started = true;
     startScreen.classList.add('hidden');
     settingsBtn.classList.remove('hidden');
@@ -162,6 +166,7 @@ function update() {
     if (!boss && state.levelKills >= state.levelData.killsToBoss) {
         boss = new Boss(canvas.width, state.levelData);
         state.bossActive = true;
+        sound.setBossMusic(true);
         enemies = [];
     }
 
@@ -182,6 +187,7 @@ function update() {
 
                 if (boss.takeDamage(1)) {
                     sound.playExplosion();
+                    sound.setBossMusic(false);
                     particles.explode(boss.x, boss.y, '#9b5de5', 45);
                     particles.explode(boss.x, boss.y, '#ffea00', 25);
 
