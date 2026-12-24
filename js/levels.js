@@ -9,6 +9,7 @@ export const LEVELS = [
         bossHp: 40,
         bossName: "SENTINELA ORBITAL",
         bossStyle: "sentinel",
+        bgTheme: "orbit",
         enemyTypes: ['basic']
     },
     {
@@ -21,6 +22,7 @@ export const LEVELS = [
         bossHp: 75,
         bossName: "DESTRUIDOR SOLAR",
         bossStyle: "solar",
+        bgTheme: "asteroids",
         enemyTypes: ['basic', 'zigzag']
     },
     {
@@ -33,6 +35,7 @@ export const LEVELS = [
         bossHp: 120,
         bossName: "COLOSSO CARMESIM",
         bossStyle: "colossus",
+        bgTheme: "nebula",
         enemyTypes: ['basic', 'zigzag', 'tank']
     },
     {
@@ -45,6 +48,7 @@ export const LEVELS = [
         bossHp: 180,
         bossName: "SOBERANO CÓSMICO",
         bossStyle: "sovereign",
+        bgTheme: "alien",
         enemyTypes: ['zigzag', 'tank']
     }
 ];

@@ -14,6 +14,7 @@ import {
 } from './entities.js';
 import { setupSettings } from './settings.js';
 import { getLevelConfig } from './levels.js';
+import { BackgroundManager } from './background.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -50,7 +51,8 @@ let bullets = [];
 let enemies = [];
 let powerUps = [];
 let boss = null;
-const stars = createStars(60, canvas.width, canvas.height);
+const background = new BackgroundManager(canvas.width, canvas.height);
+
 
 
 function handleGameOver() {
@@ -77,6 +79,7 @@ function resetGame() {
     boss = null;
     particles.clear();
     player.reset(canvas.width, canvas.height);
+    background.setTheme(state.levelData.bgTheme);
 }
 
 const startScreen = document.getElementById('startScreen');
@@ -271,12 +274,8 @@ function update() {
         }
     }
 }
-
 function draw() {
-    ctx.fillStyle = state.levelData.bgColor;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    updateAndDrawStars(ctx, stars, canvas.width, canvas.height);
+    background.updateAndDraw(ctx, state.levelData.bgColor, state.paused);
 
     if (state.started) {
         drawEntities(ctx, bullets, enemies, powerUps, player.weaponLevel);
@@ -287,6 +286,7 @@ function draw() {
     player.draw(ctx, state.frameCount);
     drawUI(ctx, canvas, state, player);
 }
+
 
 function gameLoop() {
     update();
