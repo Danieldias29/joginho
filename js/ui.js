@@ -91,4 +91,37 @@ export function drawUI(ctx, canvas, state, player) {
         ctx.font = 'bold 20px sans-serif';
         ctx.fillText('Toque na tela para jogar novamente', canvas.width / 2, canvas.height / 2 + 95);
     }
+        // --- TELA DE VITÓRIA (ZEROU O JOGO) ---
+    if (state.victory) {
+        ctx.fillStyle = 'rgba(0, 15, 25, 0.85)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#ffea00';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('★ PARABÉNS! ★', canvas.width / 2, canvas.height / 2 - 70);
+
+        ctx.fillStyle = '#00f5d4';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('VOCÊ ZEROU O JOGO!', canvas.width / 2, canvas.height / 2 - 30);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '20px sans-serif';
+        ctx.fillText(`Pontuação Final: ${state.score}`, canvas.width / 2, canvas.height / 2 + 20);
+
+        if (state.isNewRecord) {
+            ctx.fillStyle = '#ffea00';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('NOVO RECORDE GALÁCTICO!', canvas.width / 2, canvas.height / 2 + 55);
+        } else {
+            ctx.fillStyle = '#aaaaaa';
+            ctx.font = '16px sans-serif';
+            ctx.fillText(`Recorde Atual: ${state.highScore}`, canvas.width / 2, canvas.height / 2 + 55);
+        }
+
+        ctx.fillStyle = '#00d2ff';
+        ctx.font = 'bold 19px sans-serif';
+        ctx.fillText('Toque na tela para jogar novamente', canvas.width / 2, canvas.height / 2 + 110);
+    }
+
 }

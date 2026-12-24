@@ -37,6 +37,7 @@ const state = {
     highScore: savedHighScore,
     isNewRecord: false,
     gameOver: false,
+    victory: false,
     frameCount: 0,
     currentLevel: 1,
     levelData: getLevelConfig(1),
@@ -64,11 +65,22 @@ function handleGameOver() {
         localStorage.setItem(STORAGE_KEY, state.highScore.toString());
     }
 }
+function handleVictory() {
+    state.victory = true;
+    sound.setBossMusic(false);
+    sound.playVictory();
+    if (state.score > state.highScore) {
+        state.highScore = state.score;
+        state.isNewRecord = true;
+        localStorage.setItem(STORAGE_KEY, state.highScore.toString());
+    }
+}
 
 function resetGame() {
     state.score = 0;
     state.isNewRecord = false;
     state.gameOver = false;
+    state.victory = false
     state.currentLevel = 1;
     state.levelData = getLevelConfig(1);
     state.levelKills = 0;
@@ -112,7 +124,7 @@ setupSettings(state, player, () => {
 function update() {
     state.frameCount++;
 
-    if (!state.started || state.gameOver || state.paused) return;
+    if (!state.started || state.gameOver || state.victory || state.paused) return;
 
     player.update(canvas.width, canvas.height);
     particles.update();
@@ -188,22 +200,30 @@ function update() {
                 if (boss.takeDamage(1)) {
                     sound.playExplosion();
                     sound.setBossMusic(false);
-                    particles.explode(boss.x, boss.y, '#9b5de5', 45);
-                    particles.explode(boss.x, boss.y, '#ffea00', 25);
+                    particles.explode(boss.x, boss.y, '#00f5d4', 50);
+                    particles.explode(boss.x, boss.y, '#ffea00', 30);
 
-                    powerUps.push({ x: boss.x - 25, y: boss.y, radius: 14, speed: 2.2, type: 'weapon' });
-                    powerUps.push({ x: boss.x + 25, y: boss.y, radius: 14, speed: 2.2, type: 'shield' });
-
-                    // Avança para a próxima fase
-                    state.score += 200;
-                    state.currentLevel++;
-                    state.levelData = getLevelConfig(state.currentLevel);
-                    state.levelKills = 0;
+                    state.score += 500; // Bônus por derrotar o chefão
                     state.bossActive = false;
-                    state.levelBannerTimer = 150;
                     boss = null;
+                            
+                    // Se derrotou o Chefão do Nível 4, zera o jogo!
+                    if (state.currentLevel >= 4) {
+                        handleVictory();
+                    } else {
+                        // Caso contrário, avança para a próxima fase normalmente
+                        powerUps.push({ x: canvas.width / 2 - 25, y: 120, radius: 14, speed: 2.2, type: 'weapon' });
+                        powerUps.push({ x: canvas.width / 2 + 25, y: 120, radius: 14, speed: 2.2, type: 'shield' });
+                       
+                        state.currentLevel++;
+                        state.levelData = getLevelConfig(state.currentLevel);
+                        background.setTheme(state.levelData.bgTheme);
+                        state.levelKills = 0;
+                        state.levelBannerTimer = 150;
+                    }
                     break;
-                }
+                }           
+
             }
         }
 

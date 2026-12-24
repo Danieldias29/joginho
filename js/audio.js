@@ -184,6 +184,33 @@ class SoundManager {
         osc.start(now);
         osc.stop(now + 0.3);
     }
+        // Fanfarra de vitória ao zerar o jogo
+    playVictory() {
+        if (this.muted || !this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // Dó, Mi, Sol, Dó agudo
+
+        notes.forEach((freq, index) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const startTime = now + index * 0.14;
+            const duration = index === notes.length - 1 ? 0.5 : 0.16;
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.15, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        });
+    }
+
 }
 
 export const sound = new SoundManager();

@@ -1,15 +1,14 @@
 import { sound } from './audio.js';
 
 export function setupInputs(canvas, player, getGameState, onStart, onRestart) {
-    function updateTarget(clientX, clientY) {
+        function updateTarget(clientX, clientY) {
         const state = getGameState();
-        if (!state.started || state.gameOver || state.paused) return;
+        if (!state.started || state.gameOver || state.victory || state.paused) return;
         player.targetX = clientX;
         player.targetY = clientY - (state.fingerOffset ?? 60);
     }
 
     function handlePress(e, clientX, clientY) {
-        // Ignora cliques que não sejam diretamente na tela do jogo
         if (e.target !== canvas) return;
 
         sound.init();
@@ -18,11 +17,12 @@ export function setupInputs(canvas, player, getGameState, onStart, onRestart) {
 
         if (!state.started) {
             onStart();
-        } else if (state.gameOver) {
+        } else if (state.gameOver || state.victory) {
             onRestart();
         }
         updateTarget(clientX, clientY);
     }
+
 
     canvas.addEventListener('touchstart', (e) => {
         const touch = e.touches[0];
