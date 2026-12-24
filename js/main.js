@@ -52,9 +52,6 @@ let powerUps = [];
 let boss = null;
 const stars = createStars(60, canvas.width, canvas.height);
 
-function startGame() {
-    state.started = true;
-}
 
 function handleGameOver() {
     state.gameOver = true;
@@ -82,6 +79,23 @@ function resetGame() {
     player.reset(canvas.width, canvas.height);
 }
 
+const startScreen = document.getElementById('startScreen');
+const playBtn = document.getElementById('playBtn');
+const settingsBtn = document.getElementById('settingsBtn');
+const menuHighScore = document.getElementById('menuHighScore');
+
+if (menuHighScore) menuHighScore.textContent = state.highScore;
+
+function startGame() {
+    sound.init();
+    state.started = true;
+    startScreen.classList.add('hidden');
+    settingsBtn.classList.remove('hidden');
+}
+
+playBtn.addEventListener('click', startGame);
+
+// Agora sim chama setupInputs e setupSettings:
 setupInputs(canvas, player, () => state, startGame, resetGame);
 setupSettings(state, player, () => {
     state.highScore = 0;
@@ -150,7 +164,7 @@ function update() {
 
     // --- LÓGICA DO CHEFÃO ---
     if (boss) {
-        boss.update(canvas.width, state.frameCount);
+        boss.update(canvas.width, state.frameCount, player);
 
         for (let j = bullets.length - 1; j >= 0; j--) {
             const b = bullets[j];
@@ -254,9 +268,6 @@ function update() {
             if (enemy && enemy.y > canvas.height + enemy.size) {
                 enemies.splice(i, 1);            }
 
-            if (enemy && enemy.y > canvas.height + enemy.size) {
-                enemies.splice(i, 1);
-            }
         }
     }
 }

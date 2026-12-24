@@ -4,6 +4,7 @@ const SETTINGS_KEY = 'defensor_estelar_settings';
 
 export function setupSettings(state, player, onResetHighScore) {
     const settingsBtn = document.getElementById('settingsBtn');
+    const openFromMenuBtn = document.getElementById('openSettingsFromMenuBtn');
     const settingsModal = document.getElementById('settingsModal');
     const closeSettingsBtn = document.getElementById('closeSettingsBtn');
     const toggleSoundBtn = document.getElementById('toggleSoundBtn');
@@ -13,7 +14,6 @@ export function setupSettings(state, player, onResetHighScore) {
     const modelButtons = document.querySelectorAll('.model-btn');
     const colorButtons = document.querySelectorAll('.color-btn');
 
-    // Carrega preferências salvas
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     sound.muted = saved.muted ?? false;
     state.fingerOffset = saved.fingerOffset ?? 60;
@@ -30,31 +30,36 @@ export function setupSettings(state, player, onResetHighScore) {
     }
 
     function updateSoundUI() {
-        if (sound.muted) {
-            toggleSoundBtn.textContent = 'Desligado';
-            toggleSoundBtn.classList.remove('active');
-        } else {
-            toggleSoundBtn.textContent = 'Ligado';
-            toggleSoundBtn.classList.add('active');
-        }
+        toggleSoundBtn.textContent = sound.muted ? 'Desligado' : 'Ligado';
+        toggleSoundBtn.classList.toggle('active', !sound.muted);
     }
 
     function updateShipUI() {
-        modelButtons.forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.model === player.model);
-        });
-        colorButtons.forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.color === player.color);
-        });
+        modelButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.model === player.model));
+        colorButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.color === player.color));
     }
 
-    // Inicializa estado visual dos botões
     updateSoundUI();
     updateShipUI();
     fingerOffsetInput.value = state.fingerOffset;
     offsetValue.textContent = `${state.fingerOffset}px`;
 
-    // Eventos de Seleção de Modelo
+    function openModal(e) {
+        if (e) e.stopPropagation();
+        sound.init();
+        state.paused = true;
+        settingsModal.classList.remove('hidden');
+    }
+
+    // Abre pelo botão da tela inicial ou pelo botão da partida
+    if (settingsBtn) settingsBtn.addEventListener('click', openModal);
+    if (openFromMenuBtn) openFromMenuBtn.addEventListener('click', openModal);
+
+    closeSettingsBtn.addEventListener('click', () => {
+        state.paused = false;
+        settingsModal.classList.add('hidden');
+    });
+
     modelButtons.forEach(btn => {
         btn.addEventListener('click', () => {
             player.model = btn.dataset.model;
@@ -63,7 +68,6 @@ export function setupSettings(state, player, onResetHighScore) {
         });
     });
 
-    // Eventos de Seleção de Cor
     colorButtons.forEach(btn => {
         btn.addEventListener('click', () => {
             player.color = btn.dataset.color;
@@ -72,20 +76,6 @@ export function setupSettings(state, player, onResetHighScore) {
         });
     });
 
-    // Abrir / Fechar menu
-    settingsBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sound.init();
-        state.paused = true;
-        settingsModal.classList.remove('hidden');
-    });
-
-    closeSettingsBtn.addEventListener('click', () => {
-        state.paused = false;
-        settingsModal.classList.add('hidden');
-    });
-
-    // Som
     toggleSoundBtn.addEventListener('click', () => {
         sound.init();
         sound.muted = !sound.muted;
@@ -93,19 +83,17 @@ export function setupSettings(state, player, onResetHighScore) {
         saveSettings();
     });
 
-    // Distância do dedo
     fingerOffsetInput.addEventListener('input', (e) => {
         state.fingerOffset = parseInt(e.target.value, 10);
         offsetValue.textContent = `${state.fingerOffset}px`;
         saveSettings();
     });
 
-    // Zerar recorde
     resetScoreBtn.addEventListener('click', () => {
         onResetHighScore();
+        const menuHighScore = document.getElementById('menuHighScore');
+        if (menuHighScore) menuHighScore.textContent = '0';
         resetScoreBtn.textContent = 'Zerado!';
-        setTimeout(() => {
-            resetScoreBtn.textContent = 'Zerar';
-        }, 1200);
+        setTimeout(() => { resetScoreBtn.textContent = 'Zerar'; }, 1200);
     });
 }

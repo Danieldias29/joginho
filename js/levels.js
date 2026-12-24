@@ -7,7 +7,9 @@ export const LEVELS = [
         spawnRate: 45,
         enemySpeedMultiplier: 1.0,
         bossHp: 40,
-        enemyTypes: ['basic'] // Apenas inimigo comum
+        bossName: "SENTINELA ORBITAL",
+        bossStyle: "sentinel",
+        enemyTypes: ['basic']
     },
     {
         number: 2,
@@ -17,7 +19,9 @@ export const LEVELS = [
         spawnRate: 35,
         enemySpeedMultiplier: 1.25,
         bossHp: 75,
-        enemyTypes: ['basic', 'zigzag'] // Adiciona o inimigo zigue-zague
+        bossName: "DESTRUIDOR SOLAR",
+        bossStyle: "solar",
+        enemyTypes: ['basic', 'zigzag']
     },
     {
         number: 3,
@@ -27,7 +31,9 @@ export const LEVELS = [
         spawnRate: 28,
         enemySpeedMultiplier: 1.5,
         bossHp: 120,
-        enemyTypes: ['basic', 'zigzag', 'tank'] // Adiciona o inimigo blindado
+        bossName: "COLOSSO CARMESIM",
+        bossStyle: "colossus",
+        enemyTypes: ['basic', 'zigzag', 'tank']
     },
     {
         number: 4,
@@ -37,7 +43,9 @@ export const LEVELS = [
         spawnRate: 22,
         enemySpeedMultiplier: 1.8,
         bossHp: 180,
-        enemyTypes: ['zigzag', 'tank'] // Apenas inimigos avançados
+        bossName: "SOBERANO CÓSMICO",
+        bossStyle: "sovereign",
+        enemyTypes: ['zigzag', 'tank']
     }
 ];
 
@@ -46,6 +54,7 @@ export function getLevelConfig(levelNumber) {
     if (found) return found;
 
     const extra = levelNumber - LEVELS.length;
+    const styles = ["sentinel", "solar", "colossus", "sovereign"];
     return {
         number: levelNumber,
         name: `Espaço Profundo ${levelNumber}`,
@@ -54,6 +63,8 @@ export function getLevelConfig(levelNumber) {
         spawnRate: Math.max(15, 22 - extra * 2),
         enemySpeedMultiplier: 1.8 + (extra * 0.2),
         bossHp: 180 + (extra * 50),
+        bossName: `TITÃ CÓSMICO NV.${levelNumber}`,
+        bossStyle: styles[(levelNumber - 1) % styles.length],
         enemyTypes: ['basic', 'zigzag', 'tank']
     };
 }
